@@ -3,7 +3,7 @@ v4. Analyses added after the internal Frontiers-style review. They use only the
 supplementary score files, so anyone can rerun them.
 
     python scripts/stratified_analysis.py --junio scores_june.xlsx --agosto scores_august.xlsx \
-        --salida stratified_results.xlsx --figura A7_auc_by_status.png
+        --salida stratified_results.xlsx --figura Figure1_auc_by_status.png
 
 Sheets written:
   C1_auc_by_status          paired comparison (DeLong + day bootstrap) for all payments,
@@ -112,7 +112,7 @@ def main():
     ap.add_argument("--junio", required=True)
     ap.add_argument("--agosto", required=True)
     ap.add_argument("--salida", default="stratified_results.xlsx")
-    ap.add_argument("--figura", default="A7_auc_by_status.png")
+    ap.add_argument("--figura", default="Figure1_auc_by_status.png")
     ap.add_argument("--n_boot", type=int, default=1000)
     a = ap.parse_args()
     months = {"June": load(a.junio), "August": load(a.agosto)}

@@ -18,14 +18,14 @@ pip install -r requirements.txt
 python scripts/verify_article_figures.py --junio scores_june.xlsx --agosto scores_august.xlsx \
     --auditoria audit_results_suazo_v4.xlsx
 
-# analyses by payment status, June holdout overlap, label sensitivity (sheets C1-C8, Figure 3);
+# analyses by payment status, June holdout overlap, label sensitivity (sheets C1-C8, Figure 1);
 # about 10 minutes for 1,000 day-bootstrap replicates
 python scripts/stratified_analysis.py --junio scores_june.xlsx --agosto scores_august.xlsx \
-    --salida stratified_results.xlsx --figura Figure3_auc_by_status.png
+    --salida stratified_results.xlsx --figura Figure1_auc_by_status.png
 
-# Figures 1 and 2
-python scripts/figure1_from_scores.py --junio scores_june.xlsx --agosto scores_august.xlsx --salida Figure1_paired_daily.png
-python scripts/figure2_from_scores.py --junio scores_june.xlsx --agosto scores_august.xlsx --salida Figure2_score_calibration.png
+# Figures 2 and 3
+python scripts/figure2_paired_daily.py --junio scores_june.xlsx --agosto scores_august.xlsx --salida Figure2_paired_daily.png
+python scripts/figure3_score_calibration.py --junio scores_june.xlsx --agosto scores_august.xlsx --salida Figure3_score_calibration.png
 ```
 
 Open the workbooks from a copy. Saving scores_june.xlsx or scores_august.xlsx in Excel with a
