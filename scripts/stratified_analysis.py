@@ -1,23 +1,3 @@
-"""
-v4. Analyses added after the internal Frontiers-style review. They use only the
-supplementary score files, so anyone can rerun them.
-
-    python scripts/stratified_analysis.py --junio scores_june.xlsx --agosto scores_august.xlsx \
-        --salida stratified_results.xlsx --figura Figure1_auc_by_status.png
-
-Sheets written:
-  C1_auc_by_status          paired comparison (DeLong + day bootstrap) for all payments,
-                            non-declined payments and declined payments
-  C2_declined_proxy         how much of each score is explained by payment status
-  C3_threshold_nondeclined  0.03 threshold on non-declined payments, with exact McNemar
-  C4_budget_nondeclined     equal daily review budget on non-declined payments
-  C5_june_holdout_overlap   June 1-10 (inside the selection holdout window) vs June 11-30
-  C6_label_sensitivity      June with the final-file label, by stratum
-  C7_daily_auc_weighted     simple and fraud-weighted daily mean AUC
-  C8_label_disagreement     June label disagreements by payment status
-
-Convention: differences are final minus baseline.
-"""
 import argparse
 import os
 import sys
@@ -30,13 +10,12 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from audit_utils import (compare_models, mcnemar_exact, topk_tie_aware,  # noqa: E402
+from audit_utils import (compare_models, mcnemar_exact, topk_tie_aware,
                          weighted_daily_auc)
 
 THRESHOLD = 0.03
 BUDGETS = (0.005, 0.01, 0.02)
 OVERLAP_END = pd.Timestamp("2026-06-10")
-
 
 def load(path):
     d = pd.read_excel(path)
@@ -46,10 +25,8 @@ def load(path):
     d["declined"] = (d["status"] == "DECLINED").astype(int)
     return d
 
-
 def strata(d):
     return {"all payments": d, "non-declined": d[d.declined == 0], "declined": d[d.declined == 1]}
-
 
 def row(month, stratum, r, label="baseline-file label"):
     return {"month": month, "stratum": stratum, "label": label, "payments": r["n"], "frauds": r["frauds"],
@@ -62,7 +39,6 @@ def row(month, stratum, r, label="baseline-file label"):
             "APR baseline": r["APR 1"], "APR final": r["APR 2"], "APR difference": r["APR dif"],
             "APR diff, day-bootstrap 95% CI": f'{r["APR dif boot lo"]:.4f} to {r["APR dif boot hi"]:.4f}',
             "APR diff, day-bootstrap p": r["APR dif boot p"]}
-
 
 def threshold_rows(month, d):
     out = []
@@ -80,7 +56,6 @@ def threshold_rows(month, d):
     out.append({"month": month, "model": f"McNemar exact: only baseline {ob} | only final {of}",
                 "precision": np.nan, "recall": mcnemar_exact(ob, of)})
     return out
-
 
 def budget_rows(month, d, rng):
     out = []
@@ -105,7 +80,6 @@ def budget_rows(month, d, rng):
                         "McNemar exact p": mcnemar_exact(ob, of),
                         "only this model": ob if m == "baseline" else of})
     return out
-
 
 def main():
     ap = argparse.ArgumentParser()
@@ -171,7 +145,6 @@ def main():
             pd.DataFrame(v).to_excel(w, sheet_name=k[:31], index=False)
     print("Workbook:", a.salida)
 
-    # Figure: AUC with 95% CI by stratum and model
     c1 = pd.DataFrame(T["C1_auc_by_status"])
     fig, ax = plt.subplots(1, 2, figsize=(11, 4), sharey=True)
     colors = {"baseline": "#4C72B0", "final": "#DD8452"}
@@ -192,7 +165,6 @@ def main():
     fig.tight_layout()
     fig.savefig(a.figura, dpi=300)
     print("Figure:", a.figura)
-
 
 if __name__ == "__main__":
     main()

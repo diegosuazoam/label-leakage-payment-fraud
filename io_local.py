@@ -1,5 +1,3 @@
-"""Shared local I/O for pretest / posttest scripts (no Google Colab / Sheets)."""
-
 from __future__ import annotations
 
 import glob
@@ -34,7 +32,6 @@ ENCODINGS = ["utf-8-sig", "utf-16", "utf-8", "cp1252", "latin1"]
 CB_FRAUD_VALUES = ("Fraud (Suspected)", "Fraud (Confirmed)")
 ALERT_FRAUD_VALUES = ("Fraud (Suspected)", "Fraud (Confirmed)")
 
-
 def detect_sep(file: str, encoding: str) -> str:
     try:
         with open(file, encoding=encoding) as f:
@@ -42,7 +39,6 @@ def detect_sep(file: str, encoding: str) -> str:
         return "\t" if first_line.count("\t") > first_line.count(",") else ","
     except Exception:
         return ","
-
 
 def load_folder_files(folder_path: Path | str, label: str = "") -> pd.DataFrame:
     folder_path = Path(folder_path)
@@ -87,14 +83,12 @@ def load_folder_files(folder_path: Path | str, label: str = "") -> pd.DataFrame:
         return pd.DataFrame()
     return pd.concat(df_list, ignore_index=True)
 
-
 def standardize_columns(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
         return df
     df = df.copy()
     df.columns = df.columns.str.strip().str.lower().str.replace(r"\s+", "_", regex=True)
     return df
-
 
 def clean_key_set(series, lowercase: bool = False) -> set:
     if series is None:
@@ -110,13 +104,11 @@ def clean_key_set(series, lowercase: bool = False) -> set:
         cleaned = cleaned.str.lower()
     return {x for x in cleaned if x.lower() not in {"", "nan", "none", "na", "<na>"}}
 
-
 def col_or_empty(df: pd.DataFrame, *names) -> pd.Series:
     for name in names:
         if name in df.columns:
             return df[name]
     return pd.Series(dtype=str)
-
 
 def require_dir(path: Path, what: str) -> None:
     if not path.exists():

@@ -1,11 +1,3 @@
-# -*- coding: utf-8 -*-
-"""Prueba de humo del notebook v2 con datos sinteticos.
-
-Crea una estructura de carpetas falsa, modelos sklearn con la misma interfaz
-(named_steps preprocessor/classifier) y stubs de xgboost/imblearn, y ejecuta
-todas las celdas de codigo del notebook. Solo verifica que el flujo corre y
-que las tablas nuevas existen; los numeros no significan nada.
-"""
 import json, os, pickle, sys, types, shutil
 import numpy as np
 import pandas as pd
@@ -15,7 +7,6 @@ CODE = os.path.dirname(os.path.abspath(NB))
 shutil.rmtree(ROOT, ignore_errors=True)
 rng = np.random.default_rng(0)
 
-# ---------- stubs de xgboost e imblearn (solo para la prueba)
 from sklearn.ensemble import GradientBoostingClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.base import BaseEstimator, TransformerMixin
@@ -32,7 +23,6 @@ class SMOTE(BaseEstimator, TransformerMixin):
 imbp.Pipeline = Pipeline; imbo.SMOTE = SMOTE
 sys.modules.update({'imblearn': imb, 'imblearn.pipeline': imbp, 'imblearn.over_sampling': imbo})
 
-# ---------- variables
 LH = ['email_previous_chargebacks', 'email_previous_alerts', 'email_previous_fraud',
       'ip_previous_chargebacks', 'ip_previous_alerts', 'ip_previous_fraud',
       'bin_previous_chargebacks', 'bin_previous_alerts', 'bin_previous_fraud',
@@ -56,7 +46,6 @@ def frame(n, start, end, with_id=True):
     if with_id: df['id'] = rng.integers(10**6, 10**7, n).astype(str)
     return df
 
-# ---------- entrenamiento + modelos
 os.makedirs(f'{ROOT}/crisp-dm/Phase 4_ Modeling/Model Training/Eda_Dataset', exist_ok=True)
 tr = frame(4000, '2026-01-01', '2026-05-30')
 tr['order_id'] = np.arange(len(tr)).astype(str)
@@ -66,7 +55,7 @@ tr['paymentinstrumentfirst6digits'] = rng.choice(['411111', '522222', '433333'],
 tr['device_id'] = rng.choice([f'd{i}' for i in range(300)], len(tr))
 tr['has_chargeback_fraud'] = tr['fraud_label'] * (rng.random(len(tr)) < .5)
 tr['has_alert_fraud'] = tr['fraud_label'] * (rng.random(len(tr)) < .5)
-tr.loc[:4, 'transaction_datetime'] = 'not a date'           # filas sin fecha valida (B0)
+tr.loc[:4, 'transaction_datetime'] = 'not a date'
 tr.to_csv(f'{ROOT}/crisp-dm/Phase 4_ Modeling/Model Training/Eda_Dataset/prepared_dataset.csv', index=False)
 
 from sklearn.compose import ColumnTransformer
@@ -83,7 +72,6 @@ for name, folder, num, cat in [('baseline', 'colabs/Pre-test/Models', NUM_B, CAT
     pickle.dump(m, open(f'{ROOT}/{folder}/{fn}', 'wb'))
     json.dump({'all_features': num + cat, 'numeric_features': num, 'categorical_features': cat}, open(f'{ROOT}/{folder}/{cfn}', 'w'))
 
-# ---------- diarios: junio en dos carpetas (con copias y etiquetas distintas), agosto en una
 for p, (a, b) in {'junio': ('2026-06-01', '2026-06-30'), 'agosto': ('2026-08-01', '2026-08-30')}.items():
     fb = f'{ROOT}/colabs/Pre-test/Datasets_harmonized' if p == 'junio' else f'{ROOT}/colabs/Post-test/outputs/Data'
     os.makedirs(fb, exist_ok=True)
@@ -92,12 +80,11 @@ for p, (a, b) in {'junio': ('2026-06-01', '2026-06-30'), 'agosto': ('2026-08-01'
         df = frame(150, d, d + pd.Timedelta(hours=23))
         df.to_csv(f'{fb}/dataset_{d:%m%d}.csv', index=False)
         if p == 'junio':
-            f2 = pd.concat([df, df.iloc[:5]])                        # copias repetidas
-            f2.loc[f2.index[:3], 'fraud_label'] = 1 - f2.loc[f2.index[:3], 'fraud_label']   # etiqueta distinta
-            f2['amount_zscore'] = f2['amount_zscore'] * 1.1          # variable calculada distinto
+            f2 = pd.concat([df, df.iloc[:5]])
+            f2.loc[f2.index[:3], 'fraud_label'] = 1 - f2.loc[f2.index[:3], 'fraud_label']
+            f2['amount_zscore'] = f2['amount_zscore'] * 1.1
             f2.to_csv(f'{ROOT}/article/data/Data_junio_full/dataset_{d:%m%d}.csv', index=False)
 
-# ---------- hojas de etiquetas con fecha de reporte (la mitad sin fecha)
 os.makedirs(f'{ROOT}/article/labels', exist_ok=True)
 fr = tr[tr['fraud_label'] == 1]
 for src, flt in [('chargebacks', 'name_of_mistake'), ('alerts', 'trigger'), ('fraud_cases', None)]:
@@ -107,7 +94,6 @@ for src, flt in [('chargebacks', 'name_of_mistake'), ('alerts', 'trigger'), ('fr
     if flt: out[flt] = 'Fraud (Confirmed)'
     out.to_csv(f'{ROOT}/article/labels/{src}.csv', index=False)
 
-# ---------- ejecutar el notebook
 import matplotlib; matplotlib.use('Agg')
 nb = json.load(open(NB, encoding='utf-8'))
 g = {'__name__': '__main__'}

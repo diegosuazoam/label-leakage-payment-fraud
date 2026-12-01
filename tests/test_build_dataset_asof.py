@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-"""Prueba de apply_history_asof (build_dataset.py v2) con datos sinteticos."""
 import os
 import sys
 import tempfile
@@ -10,7 +8,6 @@ import pandas as pd
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 sys.modules.setdefault("user_agents", types.SimpleNamespace(parse=lambda s: None))
-
 
 def test_historial_asof():
     d = tempfile.mkdtemp()
@@ -27,13 +24,12 @@ def test_historial_asof():
         "paymentinstrumentfirst6digits": "4", "device_id": "d", "nationality": "PE",
         "has_chargeback_fraud": [1, 0, 0, 0], "has_alert_fraud": [1, 0, 0, 0], "fraud_label": [1, 0, 1, 0]})
     out = build_dataset.apply_history_asof(df)
-    # el fraude del 1 de enero se conoce el 10: el pago del 5 no lo ve, el del 12 si
+
     assert out["email_previous_chargebacks"].tolist() == [0, 0, 1, 1]
     assert out["email_previous_alerts"].tolist() == [0, 0, 0, 1]
-    # el fraude de la orden 3 no tiene fecha: nunca se cuenta
+
     assert out["email_previous_fraud"].tolist() == [0, 0, 1, 1]
     assert out["prior_chargeback_flag"].tolist() == [0, 0, 1, 1]
-
 
 def test_ventana_de_historial():
     import build_dataset
@@ -42,17 +38,16 @@ def test_ventana_de_historial():
     t_sec = ((t - pd.Timestamp("1970-01-01", tz="UTC")).total_seconds()).to_numpy(float)
     keys = np.array(["a", "a", "a", "a"])
     flag = np.array([1, 1, 0, 0])
-    # ventana de 30 dias sobre la fecha del pago
+
     out = build_dataset.windowed_count(keys, t_sec, flag, t_sec, 30 * 86400.0)
-    # pago 2 (20 ene) ve el fraude del 1 ene; pago 3 (15 feb) solo el del 20 ene; pago 4 igual
+
     assert out.tolist() == [0, 1, 1, 1]
-    # fraude sin fecha de reporte: nunca cuenta
+
     ev = t_sec.copy(); ev[1] = np.nan
     assert build_dataset.windowed_count(keys, t_sec, flag, ev, 30 * 86400.0).tolist() == [0, 1, 0, 0]
-    # el acumulado de v1 creceria sin limite; la ventana no
+
     out2 = build_dataset.windowed_count(keys, t_sec, flag, t_sec, 10 * 86400.0)
     assert out2.tolist() == [0, 0, 0, 0]
-
 
 def test_fuentes_de_etiqueta():
     import build_dataset
@@ -62,7 +57,6 @@ def test_fuentes_de_etiqueta():
     t = build_dataset.write_label_sources(df, os.path.join(d, "label_sources.csv"))
     assert int(t["payments"].sum()) == 3
     assert set(t["fraud_case_route"].fillna("")) == {"email", "order", ""}
-
 
 if __name__ == "__main__":
     test_historial_asof()

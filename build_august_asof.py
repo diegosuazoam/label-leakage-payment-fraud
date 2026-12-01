@@ -1,13 +1,3 @@
-# -*- coding: utf-8 -*-
-"""v2: construye los datasets diarios de agosto con el historial de etiquetas as-of.
-
-Uso (desde article/code):
-    set HISTORY_ASOF=1            (Windows)   |   export HISTORY_ASOF=1   (Linux/Mac)
-    python build_august_asof.py
-
-Escribe solo en article/data/Data_agosto_asof. No cambia los datasets del sistema.
-Luego, en el notebook: DAILY_ASOF = {'junio': '.../Data_junio_full_asof', 'agosto': '.../Data_agosto_asof'}
-"""
 from __future__ import annotations
 
 import os
@@ -27,7 +17,7 @@ os.environ["POSTTEST_SKIP_FULL"] = "1"
 OUT = Path(__file__).resolve().parents[1] / "data" / "Data_agosto_asof"
 OUT.mkdir(parents=True, exist_ok=True)
 
-import build_dataset  # noqa: E402
+import build_dataset
 
 build_dataset.HISTORY_ASOF = True
 build_dataset.POSTTEST_START = "2026-08-01"

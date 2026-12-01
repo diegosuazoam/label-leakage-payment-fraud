@@ -1,16 +1,3 @@
-"""
-Figura 3 del artículo (distribución de puntajes y calibración) desde el material
-suplementario, sin acceso a los modelos ni a los datos de la empresa.
-
-    python figure3_score_calibration.py --junio scores_june.xlsx --agosto scores_august.xlsx \
-        --salida Figure3_score_calibration.png
-
-v3: el histograma usa el puntaje sin recortar (en la versión anterior los puntajes
-menores de 1e-6 se apilaban en la barra de 1e-6). La curva de calibración usa 10
-bins por cuantiles, como en el cuaderno.
-v4: la curva de calibración usa ejes logarítmicos para que el modelo final, cuyos
-puntajes están entre 1e-7 y 1e-2, no quede aplastado en el origen.
-"""
 import argparse
 
 import matplotlib
@@ -22,7 +9,6 @@ from sklearn.calibration import calibration_curve
 
 UMBRAL = 0.03
 NOMBRES = {"score_baseline": "Baseline", "score_final": "Final model"}
-
 
 def main():
     ap = argparse.ArgumentParser()
@@ -61,7 +47,6 @@ def main():
     fig.tight_layout()
     fig.savefig(a.salida, dpi=a.dpi)
     print("Figura:", a.salida)
-
 
 if __name__ == "__main__":
     main()

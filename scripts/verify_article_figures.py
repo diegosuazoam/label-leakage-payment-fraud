@@ -1,14 +1,3 @@
-"""
-Recalcula desde el material suplementario las cifras principales del artículo y
-las compara con los valores publicados (tolerancia: el redondeo publicado).
-v4: añade las cifras por estado del pago, la superposición de junio con el holdout,
-la etiqueta alternativa de junio y el AUC diario ponderado por fraudes.
-
-    python verify_article_figures.py --junio scores_june.xlsx --agosto scores_august.xlsx \
-        --auditoria audit_results_suazo.xlsx
-
-Termina con código 1 si alguna cifra no coincide.
-"""
 import argparse
 import sys
 
@@ -19,7 +8,6 @@ from sklearn.metrics import average_precision_score
 
 UMBRAL = 0.03
 
-# cifra publicada: (valor, decimales)
 PUBLICADO = {
     "June AUC baseline": (0.811, 3), "June AUC final": (0.484, 3), "June z": (-18.73, 2),
     "August AUC baseline": (0.729, 3), "August AUC final": (0.554, 3), "August z": (-12.43, 2),
@@ -39,7 +27,7 @@ PUBLICADO = {
     "August daily AUC baseline": (0.701, 3), "August daily AUC final": (0.549, 3),
     "holdout AUC original": (0.956, 3), "holdout AUC history=0": (0.864, 3),
     "holdout APR original": (0.511, 3), "holdout APR history=0": (0.281, 3),
-    # v4: payment status (Table 1, Table 2, Table 3, Table 4, Results 3.1-3.4)
+
     "June % frauds declined": (82.6, 1), "August % frauds declined": (65.6, 1),
     "June AUC declined flag": (0.806, 3), "August AUC declined flag": (0.716, 3),
     "June baseline AUC for declined": (0.971, 3), "August baseline AUC for declined": (0.976, 3),
@@ -63,7 +51,6 @@ PUBLICADO = {
     "August weighted daily AUC baseline": (0.715, 3), "August weighted daily AUC final": (0.560, 3),
 }
 
-
 def delong_pareado(y, a, b):
     y = np.asarray(y)
     pos, neg = y == 1, y == 0
@@ -83,12 +70,10 @@ def delong_pareado(y, a, b):
     var = (s10[0, 0] + s10[1, 1] - 2 * s10[0, 1]) / m + (s01[0, 0] + s01[1, 1] - 2 * s01[0, 1]) / n
     return A, B, (B - A) / np.sqrt(var)
 
-
 def auc(y, s):
     y = np.asarray(y); s = np.asarray(s, float)
     r = stats.rankdata(s); m = y.sum(); n = len(y) - m
     return (r[y == 1].sum() - m * (m + 1) / 2) / (m * n)
-
 
 def main():
     ap = argparse.ArgumentParser()
@@ -120,7 +105,7 @@ def main():
         ff = (d["score_final"] >= UMBRAL).to_numpy() & (y == 1)
         calc[f"{mes} McNemar only baseline"] = int((fb & ~ff).sum())
         calc[f"{mes} McNemar only final"] = int((ff & ~fb).sum())
-        # ---- v4: payment status
+
         dec = (d["status"] == "DECLINED").to_numpy().astype(int)
         calc[f"{mes} % frauds declined"] = dec[y == 1].mean() * 100
         calc[f"{mes} AUC declined flag"] = auc(y, dec)
@@ -172,7 +157,6 @@ def main():
         print(f"{'OK ' if ok else 'ERR'} {k}: publicado {v} | calculado {c if c is None else round(float(c), dec + 1)}")
     print(f"\n{len(PUBLICADO) - errores} de {len(PUBLICADO)} cifras coinciden.")
     return 1 if errores else 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

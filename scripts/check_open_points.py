@@ -1,20 +1,3 @@
-"""
-Three checks that the article states as limitations. They need the confidential files.
-
-    python scripts/check_open_points.py \
-        --train data/train.csv \
-        --month junio=data/june_paired.csv --month agosto=data/august_paired.csv \
-        --model colabs/Post-test/model/final_model.pkl --config colabs/Post-test/model/final_feature_config.json \
-        --scored scores_august.xlsx --scored-data data/august_paired.csv
-
-1. Fraud by payment status in training, holdout, and each month (does the label change?).
-2. Refunded amount of the current payment as a fraud signal among non-declined payments
-   (how much of the baseline's ranking can come from refunds recorded later?).
-3. Rescore the saved model on up to 100 rows and compare with the stored score column.
-
-Each CSV needs: fraud_label, status, transaction_datetime; check 2 also needs amountrefunded.
-For check 3, --scored-data must hold the model's input columns in the same row order as --scored.
-"""
 import argparse
 import json
 import pickle
@@ -25,7 +8,6 @@ from sklearn.metrics import roc_auc_score
 
 SPLIT_DATE = pd.Timestamp("2026-04-28", tz="UTC")
 
-
 def by_status(df, name):
     d = df.assign(declined=(df["status"].astype(str).str.strip() == "DECLINED"))
     y = d["fraud_label"].astype(int)
@@ -33,7 +15,6 @@ def by_status(df, name):
             "% payments declined": 100 * d["declined"].mean(),
             "% frauds declined": 100 * d.loc[y == 1, "declined"].mean() if y.sum() else np.nan,
             "fraud rate declined": y[d["declined"]].mean(), "fraud rate non-declined": y[~d["declined"]].mean()}
-
 
 def refund_signal(df, name):
     d = df[df["status"].astype(str).str.strip() != "DECLINED"]
@@ -44,7 +25,6 @@ def refund_signal(df, name):
     return {"set": name, "non-declined payments": len(d), "frauds": int(y.sum()),
             "% frauds refunded": 100 * r[y == 1].mean(), "% legitimate refunded": 100 * r[y == 0].mean(),
             "AUC of refunded flag": roc_auc_score(y, r)}
-
 
 def main():
     ap = argparse.ArgumentParser()
@@ -87,7 +67,6 @@ def main():
         diff = np.abs(p - s["score_final"].to_numpy()[ix])
         print(f"\n3. Rescored {len(ix)} rows: max |difference| = {diff.max():.3g}, "
               f"median = {np.median(diff):.3g}; identical (< 1e-6): {(diff < 1e-6).mean():.0%}")
-
 
 if __name__ == "__main__":
     main()

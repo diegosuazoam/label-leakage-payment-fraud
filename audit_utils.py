@@ -1,21 +1,3 @@
-# -*- coding: utf-8 -*-
-"""Funciones auxiliares de la auditoria (v2).
-
-Las usa el notebook paired_evaluation_and_leakage_audit.ipynb y las
-prueban los tests de tests/test_audit_utils.py. No leen ni escriben datos
-de la empresa: solo reciben arreglos o DataFrames.
-
-v4 (CHANGES_v4.md): DeLong pareado e independiente, bootstrap por dia del AUC,
-comparacion estratificada por estado del pago, McNemar exacto y media diaria
-de AUC ponderada por fraudes.
-
-Cambios frente a v1 (todo el detalle en CHANGES_v2.md):
-- brier_skill: Brier skill score frente a predecir la prevalencia.
-- topk_tie_aware: top-k diario con informe de empates en el punto de corte.
-- psi: indice de estabilidad poblacional para comparar variables entre meses.
-- impute_known_at: sensibilidad para fraudes sin fecha de reporte.
-- export_scores: exporta puntajes con decimales correctos y sin order_id.
-"""
 from __future__ import annotations
 
 import numpy as np
@@ -30,24 +12,16 @@ __all__ = [
     "mcnemar_exact", "weighted_daily_auc", "compare_models",
 ]
 
-
 def to_utc(s):
     return pd.to_datetime(s, utc=True, errors="coerce")
 
-
 def ts_seconds(s):
-    """Fecha -> segundos desde 1970 (float; NaN si falta)."""
+
     s = to_utc(pd.Series(s))
     return (s - pd.Timestamp("1970-01-01", tz="UTC")).dt.total_seconds().to_numpy(dtype=float)
 
-
-# --------------------------------------------------------------------------- calibracion
 def brier_skill(y, p):
-    """Brier, Brier de referencia (predecir la prevalencia) y Brier skill score.
 
-    BSS = 1 - Brier / (prev * (1 - prev)). BSS <= 0 significa que el modelo no
-    mejora a un puntaje constante igual a la tasa de fraude.
-    """
     y = np.asarray(y, float)
     p = np.asarray(p, float)
     brier = float(np.mean((p - y) ** 2))
@@ -56,30 +30,16 @@ def brier_skill(y, p):
     bss = 1 - brier / ref if ref > 0 else np.nan
     return {"Brier": brier, "Brier referencia": ref, "BSS": bss}
 
-
 def calibration_in_the_large(y, p):
-    """Media predicha, tasa observada y razon observado/esperado (O/E)."""
+
     y = np.asarray(y, float)
     p = np.asarray(p, float)
     e = float(p.mean())
     o = float(y.mean())
     return {"media predicha": e, "tasa observada": o, "O/E": o / e if e > 0 else np.nan}
 
-
-# --------------------------------------------------------------------------- top-k
 def topk_tie_aware(scores, y, k, rng=None):
-    """Top-k de un dia informando los empates en el punto de corte.
 
-    Devuelve:
-      corte            puntaje del k-esimo pago
-      n_sobre_corte    pagos con puntaje estrictamente mayor que el corte
-      n_empatados      pagos con puntaje igual al corte
-      cupos_en_empate  cuantos de los empatados entran en el top-k
-      VP_primero       VP con desempate por orden de fila (lo que hacia nlargest)
-      VP_esperado      VP esperado con desempate al azar (exacto, sin simular)
-      VP_azar          VP de un desempate al azar (si se pasa rng)
-      hit_primero      mascara booleana del top-k con desempate por orden de fila
-    """
     s = np.asarray(scores, float)
     y = np.asarray(y).astype(int)
     n = len(s)
@@ -88,7 +48,7 @@ def topk_tie_aware(scores, y, k, rng=None):
            "VP_primero": 0, "VP_esperado": 0.0, "VP_azar": np.nan, "hit_primero": np.zeros(n, bool)}
     if k == 0:
         return out
-    order = np.argsort(-s, kind="mergesort")          # estable: empates por orden de fila
+    order = np.argsort(-s, kind="mergesort")
     cut = s[order[k - 1]]
     above = s > cut
     tied = s == cut
@@ -109,19 +69,14 @@ def topk_tie_aware(scores, y, k, rng=None):
         out["VP_azar"] = tp_above + int((y[pick] == 1).sum())
     return out
 
-
-# --------------------------------------------------------------------------- deriva
 def psi(expected, actual, bins=10):
-    """Indice de estabilidad poblacional (PSI) con cortes por cuantiles de 'expected'.
 
-    Convencion habitual: < 0,10 estable; 0,10-0,25 cambio moderado; > 0,25 cambio fuerte.
-    """
     e = pd.to_numeric(pd.Series(expected), errors="coerce").dropna().to_numpy(float)
     a = pd.to_numeric(pd.Series(actual), errors="coerce").dropna().to_numpy(float)
     if len(e) == 0 or len(a) == 0:
         return np.nan
     edges = np.unique(np.quantile(e, np.linspace(0, 1, bins + 1)))
-    if len(edges) < 2:                                 # variable constante en 'expected'
+    if len(edges) < 2:
         return 0.0 if np.all(a == e[0]) else np.inf
     edges[0], edges[-1] = -np.inf, np.inf
     pe = np.histogram(e, edges)[0] / len(e)
@@ -131,19 +86,12 @@ def psi(expected, actual, bins=10):
     pa = np.clip(pa, eps, None)
     return float(np.sum((pa - pe) * np.log(pa / pe)))
 
-
-# --------------------------------------------------------------------------- as-of
 def asof_count(keys, txn_time, flag, known_at):
-    """Para cada pago, cuantos pagos de la misma clave con flag=1 ya estaban
-    reportados ANTES de la hora del pago (known_at < txn_time).
 
-    keys, txn_time, flag y known_at son arreglos alineados del mismo largo.
-    Un fraude sin fecha de reporte (NaN) nunca cuenta como conocido.
-    """
     keys = pd.Series(keys).astype(str).to_numpy()
     t = ts_seconds(txn_time)
     kn = ts_seconds(known_at)
-    kn = np.where(np.isnan(kn), np.nan, np.maximum(kn, t))   # nunca antes de su propio pago
+    kn = np.where(np.isnan(kn), np.nan, np.maximum(kn, t))
     flag = np.asarray(flag)
     out = np.zeros(len(keys))
     ev = pd.DataFrame({"k": keys, "kn": kn})[(flag == 1) & ~np.isnan(kn)]
@@ -157,11 +105,8 @@ def asof_count(keys, txn_time, flag, known_at):
             out[ix] = np.searchsorted(arr, t[ix], side="left")
     return out
 
-
 def impute_known_at(known_at, txn_time, is_fraud, lag_days):
-    """Sensibilidad: a los fraudes SIN fecha de reporte se les asigna
-    fecha = fecha del pago + lag_days (por ejemplo, la mediana observada).
-    Los pagos no fraudulentos y los fraudes con fecha no cambian."""
+
     kn = to_utc(pd.Series(known_at)).reset_index(drop=True)
     t = to_utc(pd.Series(txn_time)).reset_index(drop=True)
     f = pd.Series(np.asarray(is_fraud)).reset_index(drop=True) == 1
@@ -170,15 +115,8 @@ def impute_known_at(known_at, txn_time, is_fraud, lag_days):
     kn[fill] = t[fill] + pd.Timedelta(days=float(lag_days))
     return kn
 
-
-# --------------------------------------------------------------------------- exportacion
 def export_scores(df, path_xlsx=None, path_csv=None, keep_cols=("day", "y", "y_final", "status", "s_baseline", "s_final")):
-    """Exporta puntajes sin identificadores de la empresa.
 
-    - Sustituye order_id por un correlativo (fila_1, fila_2, ...).
-    - Escribe el xlsx con numeros (no texto), asi Excel no reinterpreta el separador decimal.
-    - Escribe el CSV con punto decimal y 10 cifras significativas.
-    """
     cols = [c for c in keep_cols if c in df.columns]
     out = df[cols].copy()
     out.insert(0, "fila", [f"fila_{i}" for i in range(1, len(out) + 1)])
@@ -203,8 +141,6 @@ def export_scores(df, path_xlsx=None, path_csv=None, keep_cols=("day", "y", "y_f
         out.to_csv(path_csv, index=False, float_format="%.10g")
     return out
 
-
-# --------------------------------------------------------------------------- v4: inferencia
 def _delong_components(y, s):
     y = np.asarray(y).astype(int)
     s = np.asarray(s, float)
@@ -215,18 +151,16 @@ def _delong_components(y, s):
     auc = (tz[:m].sum() - m * (m + 1) / 2) / (m * n)
     return auc, (tz[:m] - tx) / n, 1 - (tz[m:] - ty) / m
 
-
 def delong_single(y, s):
-    """AUC, varianza DeLong e IC 95 %."""
+
     y = np.asarray(y).astype(int)
     a, v10, v01 = _delong_components(y, s)
     var = np.var(v10, ddof=1) / y.sum() + np.var(v01, ddof=1) / (1 - y).sum()
     se = float(np.sqrt(var))
     return {"auc": float(a), "var": float(var), "lo": float(a - 1.96 * se), "hi": float(a + 1.96 * se)}
 
-
 def delong_paired(y, s1, s2):
-    """DeLong para dos puntajes sobre los mismos pagos. dif = AUC(s2) - AUC(s1)."""
+
     y = np.asarray(y).astype(int)
     a1, v10_1, v01_1 = _delong_components(y, s1)
     a2, v10_2, v01_2 = _delong_components(y, s2)
@@ -237,18 +171,15 @@ def delong_paired(y, s1, s2):
     return {"auc_1": float(a1), "auc_2": float(a2), "dif": float(a2 - a1), "z": float(z),
             "p": float(2 * stats.norm.sf(abs(z))) if np.isfinite(z) else np.nan}
 
-
 def delong_independent(y1, s1, y2, s2):
-    """Mismo modelo en dos muestras independientes. dif = AUC2 - AUC1."""
+
     r1, r2 = delong_single(y1, s1), delong_single(y2, s2)
     z = (r2["auc"] - r1["auc"]) / np.sqrt(r1["var"] + r2["var"])
     return {"auc_1": r1["auc"], "auc_2": r2["auc"], "dif": r2["auc"] - r1["auc"], "z": float(z),
             "p": float(2 * stats.norm.sf(abs(z)))}
 
-
 def day_bootstrap(df, fn, day_col="day", n_boot=1000, seed=2026):
-    """Remuestrea DIAS con reemplazo (conglomerado) y devuelve las replicas de fn(sub_df).
-    Replicas sin ambas clases devuelven NaN y se descartan al resumir."""
+
     rng = np.random.default_rng(seed)
     groups = [g.index.to_numpy() for _, g in df.groupby(day_col)]
     out = np.full(n_boot, np.nan)
@@ -261,24 +192,21 @@ def day_bootstrap(df, fn, day_col="day", n_boot=1000, seed=2026):
             pass
     return out
 
-
 def _boot_summary(reps, observed):
     r = reps[np.isfinite(reps)]
     lo, hi = np.percentile(r, [2.5, 97.5])
     p = float(min(1.0, 2 * min((r <= 0).mean(), (r >= 0).mean())))
     return {"obs": float(observed), "lo": float(lo), "hi": float(hi), "p": p, "n_valid": int(len(r))}
 
-
 def mcnemar_exact(only_a, only_b):
-    """McNemar exacto (binomial bilateral) sobre los pares discordantes."""
+
     n = int(only_a + only_b)
     if n == 0:
         return 1.0
     return float(stats.binomtest(int(min(only_a, only_b)), n, 0.5).pvalue)
 
-
 def weighted_daily_auc(df, score, y="y", day_col="day"):
-    """Media de AUC diarios ponderada por el numero de fraudes del dia; omite dias sin ambas clases."""
+
     num = den = 0.0
     for _, g in df.groupby(day_col):
         k = int(g[y].sum())
@@ -287,9 +215,8 @@ def weighted_daily_auc(df, score, y="y", day_col="day"):
             den += k
     return num / den if den else np.nan
 
-
 def _fast_auc(y, s):
-    """AUC por Mann-Whitney con rangos promedio (igual a roc_auc_score)."""
+
     m = int(y.sum())
     n = len(y) - m
     if m == 0 or n == 0:
@@ -297,9 +224,8 @@ def _fast_auc(y, s):
     r = stats.rankdata(s)
     return (r[y == 1].sum() - m * (m + 1) / 2) / (m * n)
 
-
 def _fast_ap(y, s):
-    """Average precision (igual a sklearn average_precision_score, con empates agrupados)."""
+
     m = int(y.sum())
     if m == 0:
         return np.nan
@@ -312,10 +238,8 @@ def _fast_ap(y, s):
     rec = tp / m
     return float(np.sum(np.diff(np.r_[0, rec]) * prec))
 
-
 def compare_models(df, s1="s_baseline", s2="s_final", y="y", day_col="day", n_boot=1000, seed=2026):
-    """Comparacion pareada completa en un subconjunto: AUC con IC DeLong, DeLong pareado,
-    IC y p del AUC y del APR por bootstrap de dias (conglomerado). dif = modelo 2 - modelo 1."""
+
     d = df.reset_index(drop=True)
     yy = d[y].to_numpy().astype(int)
     a1, a2 = d[s1].to_numpy(float), d[s2].to_numpy(float)

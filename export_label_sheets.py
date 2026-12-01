@@ -1,8 +1,3 @@
-# -*- coding: utf-8 -*-
-"""Copy label sheets into article/labels with only the columns the audit needs.
-
-Reads the system inputs. Does not modify them.
-"""
 from __future__ import annotations
 
 import sys
@@ -13,7 +8,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "colabs"))
 
-from io_local import (  # noqa: E402
+from io_local import (
     FOLDER_ALERTS,
     FOLDER_CB,
     FOLDER_FRAUD,
@@ -43,13 +38,11 @@ DATE_PREFERENCE = (
     "date",
 )
 
-
 def pick(columns, candidates):
     for name in candidates:
         if name in columns:
             return name
     return None
-
 
 def export_one(folder: Path, dest_name: str, filter_col: str | None):
     raw = load_folder_files(folder, folder.name)
@@ -76,7 +69,6 @@ def export_one(folder: Path, dest_name: str, filter_col: str | None):
     path = OUT / dest_name
     out.to_csv(path, index=False)
     print(f"  wrote {path.name} ({len(out):,} rows)")
-
 
 if __name__ == "__main__":
     export_one(FOLDER_CB, "chargebacks.csv", "name_of_mistake")

@@ -19,7 +19,7 @@ python scripts/verify_article_figures.py --junio scores_june.xlsx --agosto score
     --auditoria audit_results_suazo_v4.xlsx
 
 # analyses by payment status, June holdout overlap, label sensitivity (sheets C1-C8, Figure 1);
-# about 10 minutes for 1,000 day-bootstrap replicates
+# about 5 minutes for 1,000 day-bootstrap replicates; results are seeded and identical to the supplementary workbook
 python scripts/stratified_analysis.py --junio scores_june.xlsx --agosto scores_august.xlsx \
     --salida stratified_results.xlsx --figura Figure1_auc_by_status.png
 
@@ -43,7 +43,7 @@ versions 1-3.
 | `HISTORY_WINDOW_DAYS=N` | label history counts only the last N days (not a cumulative sum from the file start) |
 | `LABEL_EMAIL_MATCH=0` | a fraud case labels only the payment it names, not every payment of the same email |
 
-Each run writes `label_sources.csv` with labeled payments by source, match route, and status.
+Each run writes `label_sources.csv` (labeled payments of the evaluated month by source, match route, and status) and `label_sources_full_history.csv` (the same counts from the start of the data to the end of the month).
 
 ## Open points (requires the confidential files)
 

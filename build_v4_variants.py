@@ -1,13 +1,3 @@
-# -*- coding: utf-8 -*-
-"""Build the v4 datasets the notebook expects, without touching the v2 as-of folders.
-
-V4: HISTORY_WINDOW_DAYS=30 and HISTORY_ASOF=1.
-V5: LABEL_EMAIL_MATCH=0 and HISTORY_ASOF=1 (same as-of history, label does not spread by email).
-
-The training file ends on 2026-06-10 so the notebook can split it at 2026-04-28
-into training and the selection holdout. June and August are separate builds so
-each day's history is computed only from payments up to the end of that month.
-"""
 from __future__ import annotations
 
 import os
@@ -18,10 +8,9 @@ from pathlib import Path
 CODE = Path(__file__).resolve().parent
 sys.path.insert(0, str(CODE))
 
-import build_dataset as bd  # noqa: E402
+import build_dataset as bd
 
 DATA = CODE.parent / "data"
-
 
 def run(name: str, out: Path, start: str, end: str, *, window: float, email: bool, asof: bool, full_name: str | None):
     out.mkdir(parents=True, exist_ok=True)
@@ -44,7 +33,6 @@ def run(name: str, out: Path, start: str, end: str, *, window: float, email: boo
         if probe.exists():
             probe.unlink()
             print(f"Removed probe file {probe.name}", flush=True)
-
 
 def main() -> None:
     run(
@@ -108,7 +96,6 @@ def main() -> None:
         full_name=None,
     )
     print("\nALL V4 BUILDS FINISHED", flush=True)
-
 
 if __name__ == "__main__":
     main()

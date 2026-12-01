@@ -1,16 +1,3 @@
-"""Post-test: build Phase-3 feature datasets for August (decline is a feature, not a label).
-
-v4 options (environment variables, defaults reproduce v1-v3):
-  LABEL_EMAIL_MATCH=0      a fraud case labels only the payment it names (order or primer id),
-                           not every payment of the same email.
-  HISTORY_WINDOW_DAYS=30   label-history counts use only frauds in the last N days, instead of a
-                           cumulative sum from the start of the file (which grows with time by
-                           construction). Combined with HISTORY_ASOF=1, the window is applied on
-                           the report date.
-  The builder always writes label_sources.csv with the number of labeled payments per source and
-  per fraud-case match route (order, primer id, email).
-"""
-
 from __future__ import annotations
 
 import ast
@@ -140,7 +127,6 @@ FINAL_COLUMNS = [
     "prior_chargeback_flag", "prior_alert_flag",
 ]
 
-
 def parse_metadata(raw) -> dict:
     if pd.isna(raw) or raw == "":
         return {}
@@ -148,7 +134,6 @@ def parse_metadata(raw) -> dict:
         return json.loads(raw) if isinstance(raw, str) else (raw if isinstance(raw, dict) else {})
     except (json.JSONDecodeError, TypeError):
         return {}
-
 
 def parse_decline_list(raw) -> list:
     if pd.isna(raw) or raw == "":
@@ -163,7 +148,6 @@ def parse_decline_list(raw) -> list:
         return ast.literal_eval(raw)
     except Exception:
         return []
-
 
 def extract_decline_features(events: list) -> dict:
     if not events:
@@ -197,7 +181,6 @@ def extract_decline_features(events: list) -> dict:
         "worst_result_code": worst_code,
     }
 
-
 def parse_first_decline(raw) -> dict:
     if pd.isna(raw) or raw in ("", "[]"):
         return {}
@@ -215,13 +198,11 @@ def parse_first_decline(raw) -> dict:
         return {}
     return events[0] if isinstance(events[0], dict) else {}
 
-
 def parse_ua(ua_string):
     if pd.isna(ua_string) or ua_string == "":
         return np.nan, np.nan, np.nan
     ua = ua_parse(str(ua_string).title())
     return ua.browser.family, ua.os.family, int(ua.is_mobile)
-
 
 def compute_shared_accounts(df_input, group_col, identity_col):
     df_s = df_input[[group_col, identity_col, "transaction_datetime"]].copy()
@@ -233,7 +214,6 @@ def compute_shared_accounts(df_input, group_col, identity_col):
     result.iloc[df_s["index"].values] = df_s["_shared"].values
     return result
 
-
 def rolling_count_backward(df_sorted, group_col, window):
     result = pd.Series(0, index=df_sorted.index, dtype=int)
     for _, grp in df_sorted.groupby(group_col):
@@ -242,7 +222,6 @@ def rolling_count_backward(df_sorted, group_col, window):
         temp = pd.Series(val, index=ts).sort_index()
         result.loc[grp.index] = temp.rolling(window=window, closed="left").count().fillna(0).astype(int).values
     return result
-
 
 def rolling_distinct_backward(df_sorted, group_col, value_col, window_hours):
     result = pd.Series(0, index=df_sorted.index, dtype=int)
@@ -259,7 +238,6 @@ def rolling_distinct_backward(df_sorted, group_col, value_col, window_hours):
         result.loc[orig_idx] = counts
     return result
 
-
 def rolling_sum_backward(df_sorted, group_col, value_col, window):
     result = pd.Series(0, index=df_sorted.index, dtype=int)
     for _, grp in df_sorted.groupby(group_col):
@@ -268,7 +246,6 @@ def rolling_sum_backward(df_sorted, group_col, value_col, window):
         temp = pd.Series(val, index=ts).sort_index()
         result.loc[grp.index] = temp.rolling(window=window, closed="left").sum().fillna(0).astype(int).values
     return result
-
 
 def assign_fraud_label(row) -> tuple:
     if row["has_fraud_case"] == 1:
@@ -279,20 +256,13 @@ def assign_fraud_label(row) -> tuple:
         return 1, "cb_alert"
     return 0, "clean"
 
-
-# ----------------------------------------------------------------------------- v2: historial as-of
-# HISTORY_ASOF=1 recalcula las variables de historial de etiquetas contando solo los fraudes
-# cuya fecha de reporte es ANTERIOR al pago (sin fuga). Las fechas salen de las hojas que
-# exporta export_label_sheets.py (order_number, date). Un fraude sin fecha no cuenta como conocido,
-# salvo que ASOF_IMPUTE_LAG_DAYS indique una demora a imputar (sensibilidad).
 HISTORY_ASOF = os.environ.get("HISTORY_ASOF", "0") == "1"
 ASOF_LABELS_DIR = Path(os.environ.get("ASOF_LABELS_DIR", str(Path(__file__).resolve().parents[2] / "article" / "labels")))
 ASOF_IMPUTE_LAG_DAYS = os.environ.get("ASOF_IMPUTE_LAG_DAYS", "").strip()
 
-
 def _asof_count(keys, t_sec, flag, known_sec):
     out = np.zeros(len(keys))
-    # un fraude no puede conocerse antes de su propio pago (protege contra fechas mal cargadas)
+
     known_sec = np.where(np.isnan(known_sec), np.nan, np.maximum(known_sec, t_sec))
     ev = pd.DataFrame({"k": keys, "kn": known_sec})[(flag == 1) & ~np.isnan(known_sec)]
     if ev.empty:
@@ -305,9 +275,8 @@ def _asof_count(keys, t_sec, flag, known_sec):
             out[ix] = np.searchsorted(arr, t_sec[ix], side="left")
     return out
 
-
 def _report_dates(order_str):
-    """Fecha minima de reporte por orden, por fuente (chargeback, alert, fraud_case)."""
+
     out = {}
     for src, fname in (("chargeback", "chargebacks.csv"), ("alert", "alerts.csv"), ("fraud_case", "fraud_cases.csv")):
         path = ASOF_LABELS_DIR / fname
@@ -325,7 +294,6 @@ def _report_dates(order_str):
             mapped[hit] = order_str[hit].map(first.to_dict()).astype("datetime64[ns, UTC]")
         out[src] = mapped
     return out
-
 
 def apply_history_asof(df):
     t = pd.to_datetime(df["transaction_datetime"], utc=True)
@@ -356,14 +324,8 @@ def apply_history_asof(df):
     print("  as-of: historial de etiquetas recalculado solo con fraudes ya reportados")
     return df
 
-
 def windowed_count(keys, t_sec, flag, event_sec, window_sec):
-    """Per payment: events of the same key with flag=1 and event time in [t - window, t).
 
-    event_sec is the payment time (plain history) or the report time (as-of history). An event
-    with NaN time never counts. The payment's own event is excluded because the interval is open
-    at t (as in the cumulative version, which uses shift(1)).
-    """
     keys = pd.Series(keys).astype(str).to_numpy()
     flag = np.asarray(flag)
     ev_ok = (flag == 1) & ~np.isnan(event_sec)
@@ -381,9 +343,8 @@ def windowed_count(keys, t_sec, flag, event_sec, window_sec):
         out[ix] = np.searchsorted(arr, t, side="left") - np.searchsorted(arr, t - window_sec, side="left")
     return out
 
-
 def apply_history_window(df, days, asof=False):
-    """v4: label-history counts over a trailing window of `days` (stationary by construction)."""
+
     t = pd.to_datetime(df["transaction_datetime"], utc=True)
     epoch = pd.Timestamp("1970-01-01", tz="UTC")
     t_sec = (t - epoch).dt.total_seconds().to_numpy(float)
@@ -411,9 +372,8 @@ def apply_history_window(df, days, asof=False):
     print(f"  v4: label history recomputed over a {days:g}-day window" + (" (as-of)" if asof else ""))
     return df
 
-
 def write_label_sources(df, path):
-    """v4: labeled payments by source and by fraud-case match route, with payment status."""
+
     cols = [c for c in ("fraud_source", "fraud_case_route", "status") if c in df.columns]
     if "fraud_label" not in df.columns or not cols:
         return None
@@ -421,7 +381,6 @@ def write_label_sources(df, path):
     t.to_csv(path, index=False)
     print(f"Wrote {Path(path).name}")
     return t
-
 
 def main() -> None:
     require_dir(FOLDER_PRIMER, "Primer Data")
@@ -659,9 +618,7 @@ def main() -> None:
     )
 
     amt = df["amount"].fillna(0)
-    # NOTA v2: amount_zscore y amount_percentile usan media, desviacion y rango de TODA la ventana,
-    # incluidos pagos posteriores. Se dejan igual para reproducir el modelo desplegado; en un
-    # reentrenamiento deben calcularse solo con datos anteriores (expanding) o con los del entrenamiento.
+
     df["amount_zscore"] = (amt - amt.mean()) / amt.std()
     df["_user_avg_amount"] = df.groupby("_identity_key")["amount"].transform(lambda s: s.shift(1).expanding().mean())
     df["amount_vs_user_avg"] = (amt / df["_user_avg_amount"].replace(0, np.nan)).fillna(1.0)
@@ -684,8 +641,6 @@ def main() -> None:
     if HISTORY_WINDOW_DAYS > 0:
         df = apply_history_window(df, HISTORY_WINDOW_DAYS, asof=HISTORY_ASOF)
 
-    # v4.1: the frame here still holds every row from the history start, so these counts cover
-    # the whole history window. The month counts are written below, after the month filter.
     write_label_sources(df, POSTTEST_DATASETS / "label_sources_full_history.csv")
 
     missing_cols = [c for c in FINAL_COLUMNS if c not in df.columns]
@@ -726,7 +681,6 @@ def main() -> None:
 
     print(f"\nDone: {len(saved)} days in {POSTTEST_DATASETS}")
     print(f"Finished {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-
 
 if __name__ == "__main__":
     main()

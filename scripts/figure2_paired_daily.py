@@ -1,12 +1,3 @@
-"""
-Figure 2 of the article (daily paired measures) from the supplementary score files.
-
-    python figure2_paired_daily.py --junio scores_june.xlsx --agosto scores_august.xlsx \
-        --salida Figure2_paired_daily.png
-
-v4: point area is proportional to the number of frauds of the day, so days whose AUC
-rests on one to five frauds are visibly small. The weighted means are printed.
-"""
 import argparse
 
 import matplotlib
@@ -17,7 +8,6 @@ import pandas as pd
 from sklearn.metrics import average_precision_score, roc_auc_score
 
 THRESHOLD = 0.03
-
 
 def daily(d):
     rows = []
@@ -34,7 +24,6 @@ def daily(d):
             r[f"Prec_{m}"] = (a & (y == 1)).sum() / a.sum() if a.sum() else 0.0
         rows.append(r)
     return pd.DataFrame(rows)
-
 
 def main():
     ap = argparse.ArgumentParser()
@@ -70,7 +59,6 @@ def main():
     fig.tight_layout()
     fig.savefig(a.salida, dpi=a.dpi)
     print("Figure:", a.salida)
-
 
 if __name__ == "__main__":
     main()
