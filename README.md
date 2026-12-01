@@ -45,6 +45,10 @@ versions 1-3.
 
 Each run writes `label_sources.csv` with labeled payments by source, match route, and status.
 
+## Open points (requires the confidential files)
+
+`scripts/check_open_points.py` tabulates fraud by payment status in training, holdout, and each month, measures the refund of the current payment as a fraud signal among non-declined payments, and rescores the saved model against the stored score column. See the docstring for arguments.
+
 ## Tests
 
 ```

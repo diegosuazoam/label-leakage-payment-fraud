@@ -684,7 +684,9 @@ def main() -> None:
     if HISTORY_WINDOW_DAYS > 0:
         df = apply_history_window(df, HISTORY_WINDOW_DAYS, asof=HISTORY_ASOF)
 
-    write_label_sources(df, POSTTEST_DATASETS / "label_sources.csv")
+    # v4.1: the frame here still holds every row from the history start, so these counts cover
+    # the whole history window. The month counts are written below, after the month filter.
+    write_label_sources(df, POSTTEST_DATASETS / "label_sources_full_history.csv")
 
     missing_cols = [c for c in FINAL_COLUMNS if c not in df.columns]
     for c in missing_cols:
@@ -705,6 +707,7 @@ def main() -> None:
     ts = pd.to_datetime(df_final["transaction_datetime"], utc=True, errors="coerce")
     post = df_final[(ts >= start) & (ts < end)].copy()
     print(f"Post-test window rows: {len(post):,}")
+    write_label_sources(post, POSTTEST_DATASETS / "label_sources.csv")
 
     saved = []
     for day in pd.date_range(POSTTEST_START, POSTTEST_END, freq="D", tz="UTC"):
